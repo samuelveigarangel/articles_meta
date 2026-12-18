@@ -1,6 +1,5 @@
 # coding: utf-8
 from urllib.parse import urlparse
-import os
 import warnings
 import json
 
@@ -268,9 +267,8 @@ def get_dbconn(db_dsn, server_selection_timeout_ms=None):
     return db
 
 
-def get_databroker():
+def get_databroker(db_dsn):
     if getattr(get_databroker, '_cached_databroker', None) is None:
-        db_dsn = os.environ.get('MONGODB_HOST', '127.0.0.1:27017')
         get_databroker._cached_databroker = DataBroker(get_dbconn(db_dsn))
     return get_databroker._cached_databroker
 

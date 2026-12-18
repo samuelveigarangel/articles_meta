@@ -42,6 +42,7 @@ ARTICLEMETA_THRIFT_TIMEOUT = int(
     os.environ.get('ARTICLEMETA_THRIFT_TIMEOUT', '3000')
 )
 CORE_API_BASE_URL = os.environ.get('CORE_API_BASE_URL', '').rstrip('/')
+MONGODB_HOST = os.environ.get('MONGODB_HOST', '127.0.0.1:27017')
 
 
 def _same_contributor(author, person):
@@ -603,7 +604,7 @@ class XMLArticleContributorsPipe(plumber.Pipe):
         pid_v2 = raw.publisher_id
         try:
             return load_article_credits(
-                pid_v2, get_databroker().articlecreditmeta)
+                pid_v2, get_databroker(MONGODB_HOST).articlecreditmeta)
         except Exception as exc:
             logger.warning(
                 'Failed to load CRediT roles for pid_v2 %s: %s',
@@ -1726,7 +1727,7 @@ class XMLCrossmarkUpdatesPipe(plumber.Pipe):
 
     def _get_policy_doi(self, raw):
         issns = self._journal_issns(raw)
-        return get_databroker().get_crossmark_policy_doi(issns)
+        return get_databroker(MONGODB_HOST).get_crossmark_policy_doi(issns)
 
     def transform(self, data):
         raw, xml = data
