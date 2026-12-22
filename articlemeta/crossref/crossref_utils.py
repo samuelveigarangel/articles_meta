@@ -130,8 +130,27 @@ def fetch_core_credits(pid_v2, base_url=None):
     return credits
 
 
+def _fetch_credits(pid_v2, base_url=None):
+    try:
+        return fetch_core_credits(pid_v2, base_url=base_url) or []
+    except Exception as exc:
+        logger.warning(
+            'Failed to fetch CRediT roles for pid_v2 %s: %s', pid_v2, exc)
+        return []
+
+
+def _save_credits(store, pid_v2, credits):
+    if not credits:
+        return
+    try:
+        store.save(pid_v2, credits)
+    except Exception as exc:
+        logger.warning(
+            'Failed to store CRediT roles for pid_v2 %s: %s', pid_v2, exc)
+
+
 def load_article_credits(pid_v2, store, base_url=None):
-    """Usa o Mongo do artigo. Só consulta o core quando o pid ainda não foi gravado."""
+    """Usa o cache do artigo. Consulta o core só quando ainda não há créditos gravados."""
     if not pid_v2 or store is None:
         return []
 
@@ -139,22 +158,9 @@ def load_article_credits(pid_v2, store, base_url=None):
     if cached is not None:
         return cached
 
-    try:
-        fetched = fetch_core_credits(pid_v2, base_url=base_url)
-    except Exception as exc:
-        logger.warning(
-            'Failed to fetch CRediT roles for pid_v2 %s: %s', pid_v2, exc)
-        return []
-
-    if fetched is None:
-        return []
-
-    try:
-        store.save(pid_v2, fetched)
-    except Exception as exc:
-        logger.warning(
-            'Failed to store CRediT roles for pid_v2 %s: %s', pid_v2, exc)
-    return fetched
+    credits = _fetch_credits(pid_v2, base_url=base_url)
+    _save_credits(store, pid_v2, credits)
+    return credits
 
 
 def journal_issue_exists(data):

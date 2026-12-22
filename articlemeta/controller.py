@@ -1242,10 +1242,7 @@ class ArticleCreditMeta:
         self.db = db
 
     def get(self, pid_v2):
-        """Devolve os créditos do artigo ou None quando o pid ainda não foi gravado.
-
-        Lista vazia significa que o core já foi consultado e não há papéis.
-        """
+        """Devolve os créditos do artigo ou None quando o pid ainda não foi gravado."""
         if not pid_v2:
             return None
 

@@ -3721,16 +3721,35 @@ class ExportCrossRef_XMLArticleContributorsCredit_Tests(unittest.TestCase):
             self.broker.articlecreditmeta.get(self.pid),
         )
 
-    def test_empty_core_response_is_stored_and_not_requested_again(self):
-        payload = {'count': 0, 'next': None, 'results': []}
+    def test_empty_core_response_is_not_stored_and_is_requested_again(self):
+        empty = {'count': 0, 'next': None, 'results': []}
+        filled = {
+            'count': 1,
+            'next': None,
+            'results': [
+                self._credit(
+                    self.INVESTIGATION, 'Maria', 'Silva',
+                    '0000-0002-1825-0097'),
+            ],
+        }
         with patch(
                 'articlemeta.crossref.crossref_utils.requests.get',
-                return_value=self._json_response(payload)) as get:
-            self._transform(self._article())
-            self._transform(self._article())
+                side_effect=[
+                    self._json_response(empty),
+                    self._json_response(filled),
+                ]) as get:
+            _, xml = self._transform(self._article())
+            self.assertEqual([], xml.findall('.//role'))
+            self.assertIsNone(self.broker.articlecreditmeta.get(self.pid))
 
-        get.assert_called_once()
-        self.assertEqual([], self.broker.articlecreditmeta.get(self.pid))
+            _, xml = self._transform(self._article())
+
+        self.assertEqual(2, get.call_count)
+        self.assertEqual('investigation', xml.find('.//role').get('type'))
+        self.assertEqual(
+            filled['results'],
+            self.broker.articlecreditmeta.get(self.pid),
+        )
 
     def test_name_match_when_orcid_is_absent(self):
         self.broker.articlecreditmeta.save(self.pid, [
