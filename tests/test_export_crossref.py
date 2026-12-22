@@ -3548,7 +3548,6 @@ class ExportCrossRef_XMLArticleContributorsCredit_Tests(unittest.TestCase):
     def _credit(role, given_names, last_name, orcid=None):
         return {
             'role': role,
-            'role_label': role,
             'contrib_person': {
                 'given_names': given_names,
                 'last_name': last_name,
