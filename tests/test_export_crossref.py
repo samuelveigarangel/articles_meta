@@ -10,6 +10,7 @@ import mongomock
 import xmlschema
 
 from articlemeta import controller, export, export_crossref
+from articlemeta.crossref import crossref_utils
 from articlemeta.export import CustomArticle as Article
 
 
@@ -199,7 +200,7 @@ class ExportCrossRefTitleDoiLangTests(unittest.TestCase):
                 "original": True,
             }
         }
-        result = export_crossref.title_doi_lang(article)
+        result = crossref_utils.title_doi_lang(article)
         self.assertEqual(expected, result)
 
     def test_title_doi_lang_for_article_which_has_one_doi_and_titles(self):
@@ -227,7 +228,7 @@ class ExportCrossRefTitleDoiLangTests(unittest.TestCase):
                 )
             }
         }
-        result = export_crossref.title_doi_lang(article)
+        result = crossref_utils.title_doi_lang(article)
         self.assertEqual(expected, result)
 
     def test_title_doi_lang_for_article_which_has_multiple_dois_and_titles(self):
@@ -255,7 +256,7 @@ class ExportCrossRefTitleDoiLangTests(unittest.TestCase):
                 "doi": "10.1590/ID.es",
             }
         }
-        result = export_crossref.title_doi_lang(article)
+        result = crossref_utils.title_doi_lang(article)
         self.assertEqual(expected, result)
 
 
@@ -680,7 +681,7 @@ class ExportCrossRef_one_DOI_only_Tests(unittest.TestCase):
         self.assertEqual(title, xml.findtext('.//title'))
         self.assertEqual('pt', xml.find('.//journal_article').get('language'))
         self.assertIsNone(xml.find('.//original_language_title'))
-        self.assertEqual('pt', export_crossref._detect_title_language(title))
+        self.assertEqual('pt', crossref_utils._detect_title_language(title))
 
     def test_article_title_keeps_journal_language_when_detected_differs_from_v40(self):
         title = (
@@ -3556,7 +3557,7 @@ class ExportCrossRef_XMLArticleContributorsCredit_Tests(unittest.TestCase):
         self.databroker = patch.object(
             export_crossref, 'get_databroker', return_value=self.broker)
         self.core_url = patch.object(
-            export_crossref, 'CORE_API_BASE_URL', 'http://core.test')
+            crossref_utils, 'CORE_API_BASE_URL', 'http://core.test')
         self.databroker.start()
         self.core_url.start()
 
@@ -3593,7 +3594,7 @@ class ExportCrossRef_XMLArticleContributorsCredit_Tests(unittest.TestCase):
                 '0000-0002-1825-0097'),
         ])
 
-        with patch('articlemeta.export_crossref.requests.get') as get:
+        with patch('articlemeta.crossref.crossref_utils.requests.get') as get:
             _, xml = self._transform(self._article())
 
         get.assert_not_called()
@@ -3614,7 +3615,7 @@ class ExportCrossRef_XMLArticleContributorsCredit_Tests(unittest.TestCase):
             ],
         }
         with patch(
-                'articlemeta.export_crossref.requests.get',
+                'articlemeta.crossref.crossref_utils.requests.get',
                 return_value=self._json_response(payload)) as get:
             _, xml = self._transform(self._article())
 
@@ -3642,7 +3643,7 @@ class ExportCrossRef_XMLArticleContributorsCredit_Tests(unittest.TestCase):
             self._credit(self.SOFTWARE, 'Ana', 'Lima', '0000-0001-0000-0000'),
         ])
 
-        with patch('articlemeta.export_crossref.requests.get') as get:
+        with patch('articlemeta.crossref.crossref_utils.requests.get') as get:
             _, xml = self._transform(self._article())
 
         get.assert_not_called()
@@ -3653,7 +3654,7 @@ class ExportCrossRef_XMLArticleContributorsCredit_Tests(unittest.TestCase):
 
     def test_core_failure_keeps_xml_and_does_not_store(self):
         with patch(
-                'articlemeta.export_crossref.requests.get',
+                'articlemeta.crossref.crossref_utils.requests.get',
                 side_effect=RuntimeError('core down')):
             _, xml = self._transform(self._article())
 
@@ -3688,7 +3689,7 @@ class ExportCrossRef_XMLArticleContributorsCredit_Tests(unittest.TestCase):
             return self._json_response(page_2)
 
         with patch(
-                'articlemeta.export_crossref.requests.get',
+                'articlemeta.crossref.crossref_utils.requests.get',
                 side_effect=side_effect) as get:
             _, xml = self._transform(self._article())
 
@@ -3705,7 +3706,7 @@ class ExportCrossRef_XMLArticleContributorsCredit_Tests(unittest.TestCase):
     def test_empty_core_response_is_stored_and_not_requested_again(self):
         payload = {'count': 0, 'next': None, 'results': []}
         with patch(
-                'articlemeta.export_crossref.requests.get',
+                'articlemeta.crossref.crossref_utils.requests.get',
                 return_value=self._json_response(payload)) as get:
             self._transform(self._article())
             self._transform(self._article())
