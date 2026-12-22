@@ -37,6 +37,20 @@ def get_crossref_schema():
     return _CROSSREF_SCHEMA
 
 
+CROSSREF_NAMESPACE = 'http://www.crossref.org/schema/5.5.0'
+
+
+def crossref_namespaced(element):
+    """Copy an element into the Crossref namespace so a fragment can be validated."""
+    namespaced = ET.Element('{%s}%s' % (CROSSREF_NAMESPACE, element.tag))
+    namespaced.text = element.text
+    for name, value in element.attrib.items():
+        namespaced.set(name, value)
+    for child in element:
+        namespaced.append(crossref_namespaced(child))
+    return namespaced
+
+
 def _get_article(data=None):
     article_json = {
         "fulltexts": {
@@ -3584,8 +3598,13 @@ class ExportCrossRef_XMLArticleContributorsCredit_Tests(unittest.TestCase):
             '<doi_batch><body><journal><journal_article/>'
             '</journal></body></doi_batch>'
         )
-        return export_crossref.XMLArticleContributorsPipe().transform(
+        raw, xml = export_crossref.XMLArticleContributorsPipe().transform(
             [raw, xml])
+        contributors = xml.find('.//contributors')
+        self.assertIsNotNone(contributors)
+        get_crossref_schema().elements['contributors'].validate(
+            crossref_namespaced(contributors))
+        return raw, xml
 
     def test_cached_credits_skip_the_core_endpoint(self):
         self.broker.articlecreditmeta.save(self.pid, [
@@ -3765,3 +3784,196 @@ class ExportCrossRef_XMLArticleContributorsCredit_Tests(unittest.TestCase):
             ['given_name', 'surname', 'role', 'affiliations', 'ORCID'],
             [child.tag for child in person],
         )
+        self.assertEqual(
+            'https://orcid.org/0000-0002-1825-0097',
+            person.findtext('ORCID'),
+        )
+
+    def test_credit_role_slug_is_emitted_with_credit_vocab(self):
+        self.broker.articlecreditmeta.save(self.pid, [
+            self._credit(
+                'software', 'Maria', 'Silva', '0000-0002-1825-0097'),
+        ])
+
+        _, xml = self._transform(self._article())
+
+        role = xml.find('.//role')
+        self.assertEqual('software', role.get('type'))
+        self.assertEqual('credit', role.get('vocab'))
+
+    def test_orcid_url_and_id_identify_the_same_contributor(self):
+        pairs = (
+            (
+                '0000-0002-1825-0097',
+                'https://orcid.org/0000-0002-1825-0097',
+                'https://orcid.org/0000-0002-1825-0097',
+            ),
+            (
+                'https://orcid.org/0000-0002-1825-0097',
+                '0000-0002-1825-0097',
+                'https://orcid.org/0000-0002-1825-0097',
+            ),
+            (
+                'http://orcid.org/0000-0002-1825-009X/',
+                '0000-0002-1825-009x',
+                'https://orcid.org/0000-0002-1825-009X',
+            ),
+        )
+        for author_orcid, credit_orcid, expected in pairs:
+            with self.subTest(author_orcid=author_orcid, credit_orcid=credit_orcid):
+                self.broker.articlecreditmeta.save(self.pid, [
+                    self._credit(
+                        self.INVESTIGATION, 'Outro', 'Nome', credit_orcid),
+                ])
+                raw = self._article(authors=[{
+                    'given_names': 'Maria',
+                    'surname': 'Silva',
+                    'orcid': author_orcid,
+                }])
+
+                _, xml = self._transform(raw)
+
+                self.assertEqual(
+                    'investigation', xml.find('.//role').get('type'))
+                self.assertEqual(expected, xml.findtext('.//ORCID'))
+
+    def test_different_orcid_url_and_id_do_not_match_by_name(self):
+        self.broker.articlecreditmeta.save(self.pid, [
+            self._credit(
+                self.SOFTWARE, 'Maria', 'Silva',
+                'https://orcid.org/0000-0001-0000-0000'),
+        ])
+        raw = self._article(authors=[{
+            'given_names': 'Maria',
+            'surname': 'Silva',
+            'orcid': '0000-0002-1825-0097',
+        }])
+
+        _, xml = self._transform(raw)
+
+        self.assertEqual([], xml.findall('.//role'))
+        self.assertEqual(
+            'https://orcid.org/0000-0002-1825-0097',
+            xml.findtext('.//ORCID'),
+        )
+
+    def test_missing_surname_is_taken_from_given_names_before_orcid(self):
+        self.broker.articlecreditmeta.save(self.pid, [
+            self._credit(
+                self.INVESTIGATION, 'Naiara', 'Sperandio',
+                '0000-0002-9015-3849'),
+        ])
+        raw = self._article(
+            authors=[{
+                'given_names': 'Naiara Sperandio',
+                'surname': '',
+                'orcid': 'http://orcid.org/0000-0002-9015-3849',
+                'xref': ['A1'],
+            }],
+            affiliations=[{
+                'index': 'A1',
+                'institution': 'Example University',
+            }],
+        )
+
+        _, xml = self._transform(raw)
+
+        person = xml.find('.//person_name')
+        self.assertEqual(
+            ['given_name', 'surname', 'role', 'affiliations', 'ORCID'],
+            [child.tag for child in person],
+        )
+        self.assertEqual('Naiara', person.findtext('given_name'))
+        self.assertEqual('Sperandio', person.findtext('surname'))
+        self.assertEqual(
+            'https://orcid.org/0000-0002-9015-3849',
+            person.findtext('ORCID'),
+        )
+        self.assertEqual('investigation', person.find('role').get('type'))
+
+    def test_unsplit_name_with_particle_matches_credit_surname(self):
+        self.broker.articlecreditmeta.save(self.pid, [
+            self._credit(self.INVESTIGATION, 'Maria', 'da Silva'),
+        ])
+        raw = self._article(authors=[{
+            'given_names': 'Maria da Silva',
+            'surname': '',
+        }])
+
+        _, xml = self._transform(raw)
+
+        person = xml.find('.//person_name')
+        self.assertEqual(
+            ['given_name', 'surname', 'role'],
+            [child.tag for child in person],
+        )
+        self.assertEqual('Maria', person.findtext('given_name'))
+        self.assertEqual('da Silva', person.findtext('surname'))
+
+    def test_single_given_name_is_emitted_as_surname(self):
+        self.broker.articlecreditmeta.save(self.pid, [])
+        raw = self._article(authors=[{
+            'given_names': 'Naiara',
+            'surname': '  ',
+            'orcid': '0000-0002-9015-3849',
+        }])
+
+        _, xml = self._transform(raw)
+
+        person = xml.find('.//person_name')
+        self.assertEqual(['surname', 'ORCID'], [child.tag for child in person])
+        self.assertEqual('Naiara', person.findtext('surname'))
+        self.assertIsNone(person.find('given_name'))
+
+    def test_existing_surname_is_not_split_from_given_names(self):
+        self.broker.articlecreditmeta.save(self.pid, [])
+        raw = self._article(authors=[{
+            'given_names': 'Maria Silva',
+            'surname': 'Santos',
+        }])
+
+        _, xml = self._transform(raw)
+
+        person = xml.find('.//person_name')
+        self.assertEqual('Maria Silva', person.findtext('given_name'))
+        self.assertEqual('Santos', person.findtext('surname'))
+
+    def test_contributor_without_a_name_is_omitted(self):
+        self.broker.articlecreditmeta.save(self.pid, [])
+        raw = self._article(authors=[
+            {
+                'given_names': ' ',
+                'surname': '',
+                'orcid': '0000-0002-9015-3849',
+            },
+            {
+                'given_names': 'Ana',
+                'surname': 'Lima',
+            },
+        ])
+
+        _, xml = self._transform(raw)
+
+        persons = xml.findall('.//person_name')
+        self.assertEqual(1, len(persons))
+        self.assertEqual('first', persons[0].get('sequence'))
+        self.assertEqual('Ana', persons[0].findtext('given_name'))
+        self.assertEqual('Lima', persons[0].findtext('surname'))
+        self.assertIsNone(xml.find('.//ORCID'))
+
+    def test_contributors_element_is_omitted_when_no_author_has_a_name(self):
+        self.broker.articlecreditmeta.save(self.pid, [])
+        raw = self._article(authors=[{
+            'given_names': '',
+            'surname': None,
+            'orcid': '0000-0002-9015-3849',
+        }])
+        xml = ET.fromstring(
+            '<doi_batch><body><journal><journal_article/>'
+            '</journal></body></doi_batch>'
+        )
+
+        _, xml = export_crossref.XMLArticleContributorsPipe().transform(
+            [raw, xml])
+
+        self.assertIsNone(xml.find('.//contributors'))

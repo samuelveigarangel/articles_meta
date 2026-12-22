@@ -21,6 +21,8 @@ from articlemeta.crossref.crossref_utils import (
     iter_doi_and_lang,
     journal_issue_exists,
     load_article_credits,
+    orcid_url,
+    person_name_parts,
     zip_doi_data,
 )
 
@@ -474,31 +476,35 @@ class XMLArticleContributorsPipe(plumber.Pipe):
         el = ET.Element('contributors')
         credits = self._article_credits(raw)
 
-        for ndx, authors in enumerate(raw.authors):
+        for authors in raw.authors:
+            given, family = person_name_parts(
+                authors.get('given_names'), authors.get('surname'))
+            if not family:
+                logger.warning(
+                    'Skipping contributor without a name for pid_v2 %s',
+                    getattr(raw, 'publisher_id', None))
+                continue
+
             author = ET.Element('person_name')
             author.set('contributor_role',
                        self.translate.get(authors.get("role"), "author"))
-
-            seq = 'first' if ndx == 0 else 'additional'
-            author.set('sequence', seq)
+            author.set('sequence', 'first' if len(el) == 0 else 'additional')
             el.append(author)
 
-            if 'given_names' in authors and authors['given_names']:
+            if given:
                 firstname = ET.Element('given_name')
-                firstname.text = authors['given_names']
+                firstname.text = given
                 author.append(firstname)
 
-            if 'surname' in authors and authors['surname']:
-                lastname = ET.Element('surname')
-                lastname.text = authors['surname']
-                author.append(lastname)
+            lastname = ET.Element('surname')
+            lastname.text = family
+            author.append(lastname)
 
-                # For para garantir que os credit vao ser inseridos para o author correto.
-                for role_type in credit_types_for_author(authors, credits):
-                    role = ET.Element('role')
-                    role.set('type', role_type)
-                    role.set('vocab', 'credit')
-                    author.append(role)
+            for role_type in credit_types_for_author(authors, credits):
+                role = ET.Element('role')
+                role.set('type', role_type)
+                role.set('vocab', 'credit')
+                author.append(role)
 
             author_index = [i.upper() for i in authors.get('xref', []) or []]
 
@@ -518,10 +524,14 @@ class XMLArticleContributorsPipe(plumber.Pipe):
                 if len(affiliations):
                     author.append(affiliations)
 
-            if 'orcid' in authors and authors['orcid']:
+            orcid_text = orcid_url(authors.get('orcid'))
+            if orcid_text:
                 orcid = ET.Element('ORCID')
-                orcid.text = 'http://orcid.org/%s' % authors['orcid']
+                orcid.text = orcid_text
                 author.append(orcid)
+
+        if len(el) == 0:
+            return data
 
         for journal_article in xml.findall('./body/journal//journal_article'):
             new_el = deepcopy(el)
