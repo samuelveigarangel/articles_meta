@@ -83,15 +83,23 @@ def _same_contributor(author, person):
     return author_surname == person_surname and author_given == person_given
 
 
+def credit_role_type(role):
+    """Lowercase the role, turn spaces into hyphens, and keep the words split by ``-``."""
+    if not isinstance(role, str):
+        return None
+    words = [word for word in role.lower().replace(' ', '-').split('-') if word]
+    if not words:
+        return None
+    return '-'.join(words)
+
+
 def credit_types_for_author(author, credits):
     types = []
     for credit in credits or []:
         person = credit.get('contrib_person') or {}
         if not _same_contributor(author, person):
             continue
-        role_type = credit.get('role')
-        if isinstance(role_type, str):
-            role_type = role_type.strip()
+        role_type = credit_role_type(credit.get('role'))
         if role_type and role_type not in types:
             types.append(role_type)
     return types

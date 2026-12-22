@@ -3800,6 +3800,24 @@ class ExportCrossRef_XMLArticleContributorsCredit_Tests(unittest.TestCase):
         self.assertEqual('software', role.get('type'))
         self.assertEqual('credit', role.get('vocab'))
 
+    def test_credit_role_is_normalized_to_the_crossref_slug(self):
+        cases = (
+            ('Conceptualization', 'conceptualization'),
+            ('writing original draft', 'writing-original-draft'),
+        )
+        for raw_role, expected in cases:
+            with self.subTest(raw_role=raw_role):
+                self.broker.articlecreditmeta.save(self.pid, [
+                    self._credit(
+                        raw_role, 'Maria', 'Silva', '0000-0002-1825-0097'),
+                ])
+
+                _, xml = self._transform(self._article())
+
+                role = xml.find('.//role')
+                self.assertEqual(expected, role.get('type'))
+                self.assertEqual('credit', role.get('vocab'))
+
     def test_orcid_url_and_id_identify_the_same_contributor(self):
         pairs = (
             (
