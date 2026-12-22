@@ -1229,6 +1229,15 @@ class CrossmarkPolicyMeta:
 
 
 class ArticleCreditMeta:
+    """Cache dos CRediT de um artigo, um documento por ``pid_v2``.
+
+    O crédito é de um autor: cada item de ``credits`` traz ``role`` e
+    ``contrib_person``. O mesmo autor pode aparecer várias vezes, uma
+    entrada por papel. A coleção agrupa esses itens por artigo porque o
+    core é consultado com ``GET /api/v1/credit/?pid=<pid_v2>`` e o
+    depósito monta o XML de um artigo por vez.
+    """
+
     def __init__(self, db):
         self.db = db
 
