@@ -16,13 +16,15 @@ from xylose.scielodocument import Article, UnavailableMetadataException
 
 from articlemeta.controller import get_databroker
 from articlemeta.crossref.article_credits import load_article_credits
-from articlemeta.crossref.crossref_utils import (
-    _correct_article_title_languages,
+from articlemeta.crossref.contributors import (
     credit_types_for_author,
-    iter_doi_and_lang,
-    journal_issue_exists,
     orcid_url,
     person_name_parts,
+)
+from articlemeta.crossref.crossref_utils import (
+    _correct_article_title_languages,
+    iter_doi_and_lang,
+    journal_issue_exists,
     zip_doi_data,
 )
 
