@@ -10,7 +10,7 @@ import mongomock
 import xmlschema
 
 from articlemeta import controller, export, export_crossref
-from articlemeta.crossref import article_credits, crossref_utils
+from articlemeta.crossref import article_credits, article_titles
 from articlemeta.export import CustomArticle as Article
 
 
@@ -214,7 +214,7 @@ class ExportCrossRefTitleDoiLangTests(unittest.TestCase):
                 "original": True,
             }
         }
-        result = crossref_utils.title_doi_lang(article)
+        result = article_titles.title_doi_lang(article)
         self.assertEqual(expected, result)
 
     def test_title_doi_lang_for_article_which_has_one_doi_and_titles(self):
@@ -242,7 +242,7 @@ class ExportCrossRefTitleDoiLangTests(unittest.TestCase):
                 )
             }
         }
-        result = crossref_utils.title_doi_lang(article)
+        result = article_titles.title_doi_lang(article)
         self.assertEqual(expected, result)
 
     def test_title_doi_lang_for_article_which_has_multiple_dois_and_titles(self):
@@ -270,7 +270,7 @@ class ExportCrossRefTitleDoiLangTests(unittest.TestCase):
                 "doi": "10.1590/ID.es",
             }
         }
-        result = crossref_utils.title_doi_lang(article)
+        result = article_titles.title_doi_lang(article)
         self.assertEqual(expected, result)
 
 
@@ -695,7 +695,7 @@ class ExportCrossRef_one_DOI_only_Tests(unittest.TestCase):
         self.assertEqual(title, xml.findtext('.//title'))
         self.assertEqual('pt', xml.find('.//journal_article').get('language'))
         self.assertIsNone(xml.find('.//original_language_title'))
-        self.assertEqual('pt', crossref_utils._detect_title_language(title))
+        self.assertEqual('pt', article_titles._detect_title_language(title))
 
     def test_article_title_keeps_journal_language_when_detected_differs_from_v40(self):
         title = (

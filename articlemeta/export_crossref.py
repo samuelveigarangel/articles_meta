@@ -16,16 +16,15 @@ from xylose.scielodocument import Article, UnavailableMetadataException
 
 from articlemeta.controller import get_databroker
 from articlemeta.crossref.article_credits import load_article_credits
+from articlemeta.crossref.article_titles import (
+    _correct_article_title_languages,
+    iter_doi_and_lang,
+    zip_doi_data,
+)
 from articlemeta.crossref.contributors import (
     credit_types_for_author,
     orcid_url,
     person_name_parts,
-)
-from articlemeta.crossref.crossref_utils import (
-    _correct_article_title_languages,
-    iter_doi_and_lang,
-    journal_issue_exists,
-    zip_doi_data,
 )
 
 logger = logging.getLogger(__name__)
@@ -256,6 +255,12 @@ class XMLJournalIssuePipe(plumber.Pipe):
         xml.find('./body/journal').append(el)
 
         return data
+
+
+def journal_issue_exists(data):
+    raw, xml = data
+    if xml.find('./body/journal/journal_issue') is None:
+        raise plumber.UnmetPrecondition()
 
 
 class XMLPubDatePipe(plumber.Pipe):

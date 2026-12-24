@@ -1,14 +1,8 @@
 # coding: utf-8
-import plumber
+"""Títulos, idiomas e DOI por idioma usados na montagem do XML Crossref."""
 from langdetect import DetectorFactory, LangDetectException, detect
 
 DetectorFactory.seed = 0
-
-
-def journal_issue_exists(data):
-    raw, xml = data
-    if xml.find('./body/journal/journal_issue') is None:
-        raise plumber.UnmetPrecondition()
 
 
 def original_language_or_none(raw):
