@@ -256,15 +256,15 @@ class XMLJournalIssuePipe(plumber.Pipe):
 
         return data
 
-
-def journal_issue_exists(data):
-    raw, xml = data
-    if xml.find('./body/journal/journal_issue') is None:
-        raise plumber.UnmetPrecondition()
+    @staticmethod
+    def journal_issue_exists(data):
+        raw, xml = data
+        if xml.find('./body/journal/journal_issue') is None:
+            raise plumber.UnmetPrecondition()
 
 
 class XMLPubDatePipe(plumber.Pipe):
-    @plumber.precondition(journal_issue_exists)
+    @plumber.precondition(XMLJournalIssuePipe.journal_issue_exists)
     def transform(self, data):
         raw, xml = data
 
@@ -300,7 +300,7 @@ class XMLVolumePipe(plumber.Pipe):
             raise plumber.UnmetPrecondition()
 
     @plumber.precondition(precond)
-    @plumber.precondition(journal_issue_exists)
+    @plumber.precondition(XMLJournalIssuePipe.journal_issue_exists)
     def transform(self, data):
         raw, xml = data
 
@@ -322,7 +322,7 @@ class XMLIssuePipe(plumber.Pipe):
             raise plumber.UnmetPrecondition()
 
     @plumber.precondition(precond)
-    @plumber.precondition(journal_issue_exists)
+    @plumber.precondition(XMLJournalIssuePipe.journal_issue_exists)
     def transform(self, data):
         raw, xml = data
 
