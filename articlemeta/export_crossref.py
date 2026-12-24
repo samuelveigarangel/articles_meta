@@ -15,12 +15,12 @@ from thriftpy2.rpc import make_client
 from xylose.scielodocument import Article, UnavailableMetadataException
 
 from articlemeta.controller import get_databroker
+from articlemeta.crossref.article_credits import load_article_credits
 from articlemeta.crossref.crossref_utils import (
     _correct_article_title_languages,
     credit_types_for_author,
     iter_doi_and_lang,
     journal_issue_exists,
-    load_article_credits,
     orcid_url,
     person_name_parts,
     zip_doi_data,

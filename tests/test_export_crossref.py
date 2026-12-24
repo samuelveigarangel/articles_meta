@@ -10,7 +10,7 @@ import mongomock
 import xmlschema
 
 from articlemeta import controller, export, export_crossref
-from articlemeta.crossref import crossref_utils
+from articlemeta.crossref import article_credits, crossref_utils
 from articlemeta.export import CustomArticle as Article
 
 
@@ -3570,7 +3570,7 @@ class ExportCrossRef_XMLArticleContributorsCredit_Tests(unittest.TestCase):
         self.databroker = patch.object(
             export_crossref, 'get_databroker', return_value=self.broker)
         self.core_url = patch.object(
-            crossref_utils, 'CORE_API_BASE_URL', 'http://core.test')
+            article_credits, 'CORE_API_BASE_URL', 'http://core.test')
         self.databroker.start()
         self.core_url.start()
 
@@ -3612,7 +3612,7 @@ class ExportCrossRef_XMLArticleContributorsCredit_Tests(unittest.TestCase):
                 '0000-0002-1825-0097'),
         ])
 
-        with patch('articlemeta.crossref.crossref_utils.requests.get') as get:
+        with patch('articlemeta.crossref.article_credits.requests.get') as get:
             _, xml = self._transform(self._article())
 
         get.assert_not_called()
@@ -3633,7 +3633,7 @@ class ExportCrossRef_XMLArticleContributorsCredit_Tests(unittest.TestCase):
             ],
         }
         with patch(
-                'articlemeta.crossref.crossref_utils.requests.get',
+                'articlemeta.crossref.article_credits.requests.get',
                 return_value=self._json_response(payload)) as get:
             _, xml = self._transform(self._article())
 
@@ -3661,7 +3661,7 @@ class ExportCrossRef_XMLArticleContributorsCredit_Tests(unittest.TestCase):
             self._credit(self.SOFTWARE, 'Ana', 'Lima', '0000-0001-0000-0000'),
         ])
 
-        with patch('articlemeta.crossref.crossref_utils.requests.get') as get:
+        with patch('articlemeta.crossref.article_credits.requests.get') as get:
             _, xml = self._transform(self._article())
 
         get.assert_not_called()
@@ -3672,7 +3672,7 @@ class ExportCrossRef_XMLArticleContributorsCredit_Tests(unittest.TestCase):
 
     def test_core_failure_keeps_xml_and_does_not_store(self):
         with patch(
-                'articlemeta.crossref.crossref_utils.requests.get',
+                'articlemeta.crossref.article_credits.requests.get',
                 side_effect=RuntimeError('core down')):
             _, xml = self._transform(self._article())
 
@@ -3707,7 +3707,7 @@ class ExportCrossRef_XMLArticleContributorsCredit_Tests(unittest.TestCase):
             return self._json_response(page_2)
 
         with patch(
-                'articlemeta.crossref.crossref_utils.requests.get',
+                'articlemeta.crossref.article_credits.requests.get',
                 side_effect=side_effect) as get:
             _, xml = self._transform(self._article())
 
@@ -3733,7 +3733,7 @@ class ExportCrossRef_XMLArticleContributorsCredit_Tests(unittest.TestCase):
             ],
         }
         with patch(
-                'articlemeta.crossref.crossref_utils.requests.get',
+                'articlemeta.crossref.article_credits.requests.get',
                 side_effect=[
                     self._json_response(empty),
                     self._json_response(filled),
